@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>DON'T TOUCH THE RED</title>
+<style>
+:root{--g:#39ff88;--r:#ff2b4d;--p:#b86bff;--c:#35e8ff;--y:#ffd84a}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+html,body{margin:0;height:100%;overflow:hidden;color:#fff;touch-action:none;
+ background:radial-gradient(ellipse at 50% 25%,#2a0f4d,#0b0618 72%);font-family:"Segoe UI",system-ui,sans-serif}
+body{display:flex;align-items:center;justify-content:center}
+#game{display:flex;flex-direction:column;gap:6px}
+#hud{display:grid;grid-template-columns:repeat(4,1fr);gap:6px}
+.st{background:rgba(255,255,255,.05);border:1px solid rgba(184,107,255,.35);border-radius:10px;padding:4px 6px;text-align:center}
+.st small{display:block;font-size:10px;letter-spacing:2px;color:#a89ac8}
+.st b{font-size:clamp(15px,4.2vw,22px);color:var(--c);text-shadow:0 0 8px var(--c)}
+#status{height:22px;display:flex;gap:12px;justify-content:center;align-items:center;font-size:12px;font-weight:700;color:var(--y);white-space:nowrap;overflow:hidden}
+#wrap{position:relative;border-radius:14px;overflow:hidden;box-shadow:0 0 0 2px var(--p),0 0 26px rgba(184,107,255,.6),0 0 70px rgba(184,107,255,.2)}
+canvas{display:block;touch-action:none;cursor:none}
+.ov{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:safe center;gap:10px;
+ text-align:center;background:rgba(8,3,20,.84);padding:14px;overflow:auto}
+.hide{display:none!important}
+h1,h2{margin:0;font-weight:900;letter-spacing:2px;line-height:1.05;text-shadow:0 0 12px var(--p),0 0 30px var(--p)}
+h1{font-size:clamp(24px,7vw,46px)}
+h2{font-size:clamp(30px,9vw,52px);color:var(--r);text-shadow:0 0 12px var(--r),0 0 34px var(--r)}
+h1 .r{color:var(--r);text-shadow:0 0 12px var(--r),0 0 32px var(--r);animation:pl 1.2s infinite alternate}
+@keyframes pl{to{text-shadow:0 0 4px var(--r),0 0 14px var(--r)}}
+.hs{font-size:clamp(14px,4vw,18px);color:var(--y);text-shadow:0 0 8px var(--y);font-weight:700}
+.how{margin:0;padding:0;list-style:none;font-size:clamp(11px,3vw,14px);line-height:1.6;color:#c9bde6}
+.btn{font-family:inherit;font-weight:800;font-size:clamp(15px,4vw,18px);letter-spacing:2px;color:#fff;cursor:pointer;
+ background:linear-gradient(135deg,#7a2cff,#ff2bd6);border:0;border-radius:12px;padding:12px 30px;box-shadow:0 0 18px rgba(255,43,214,.55)}
+.btn.alt{background:transparent;border:2px solid var(--p);box-shadow:0 0 12px rgba(184,107,255,.4)}
+.btn:active{transform:scale(.96)}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center}
+.row .st{min-width:92px}
+#msg{margin:0;font-style:italic;color:#e9ddff;font-size:clamp(13px,3.6vw,17px)}
+#rec{color:var(--y);font-weight:800;letter-spacing:2px;text-shadow:0 0 10px var(--y)}
+</style>
+</head>
+<body>
+<div id="game">
+ <div id="hud">
+  <div class="st"><small>SCORE</small><b id="vS">0</b></div>
+  <div class="st"><small>HIGH SCORE</small><b id="vB">0</b></div>
+  <div class="st"><small>LEVEL</small><b id="vL">1</b></div>
+  <div class="st"><small>TIME</small><b id="vT">0:00</b></div>
+ </div>
+ <div id="status"></div>
+ <div id="wrap">
+  <canvas id="cv"></canvas>
+
+  <!-- MENU -->
+  <div id="menu" class="ov">
+   <h1>DON'T TOUCH<br>THE <span class="r">RED</span> 🔴</h1>
+   <div class="hs">HIGH SCORE: <span id="mB">0</span></div>
+   <button class="btn" id="bPlay">PLAY</button>
+   <ul class="how">
+    <li>🖱️ Mouse / 👆 geser jari / WASD / Panah untuk bergerak</li>
+    <li>🟢 Ambil hijau (+10) &nbsp; 🔴 JANGAN sentuh merah!</li>
+    <li>🔥 Hijau beruntun = combo multiplier</li>
+    <li>🛡️ Shield &nbsp; ⚡ Speed &nbsp; 🌀 Slow-mo (langka)</li>
+    <li>Tiap 10 detik, level naik dan makin sulit</li>
+   </ul>
+  </div>
+
+  <!-- GAME OVER -->
+  <div id="over" class="ov hide">
+   <h2>GAME OVER</h2>
+   <p id="msg"></p>
+   <div id="rec" class="hide">🏆 NEW RECORD!</div>
+   <div class="row">
+    <div class="st"><small>SCORE</small><b id="oS">0</b></div>
+    <div class="st"><small>BEST SCORE</small><b id="oB">0</b></div>
+    <div class="st"><small>LEVEL</small><b id="oL">1</b></div>
+   </div>
+   <div class="row">
+    <button class="btn" id="bAgain">PLAY AGAIN</button>
+    <button class="btn alt" id="bMenu">BACK TO MENU</button>
+   </div>
+  </div>
+ </div>
+</div>
+
+<script>
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id);
+const cv=$('cv'),ctx=cv.getContext('2d',{alpha:false});
+const TAU=Math.PI*2,rnd=(a,b)=>a+Math.random()*(b-a),pick=a=>a[Math.random()*a.length|0];
+
+/* ================= Konfigurasi ================= */
+const EV={ // random events
+ chaos:{n:'CHAOS MODE 🔥',d:8,c:'#ff8a2b'},
+ rain :{n:'RED RAIN 🌧️',d:6,c:'#ff2b4d'},
+ bonus:{n:'BONUS TIME ⭐',d:8,c:'#ffd84a'},
+ peace:{n:'PEACE MODE 🕊️',d:6,c:'#39ff88'}};
+const PU={shield:{e:'🛡️',c:'#35e8ff'},speed:{e:'⚡',c:'#ffd84a'},slow:{e:'🌀',c:'#b86bff'}};
+const DEAD_LOW=['Skill issue.','Bro thought he was Neo 💀','The red circle had other plans.'];
+const DEAD_HIGH=['You lasted longer than expected.','Absolute cinema.','The red circle had other plans.'];
+const MID=['Smooth moves 😎','Calm down, it\'s just a circle.','Absolute cinema.','Red is not your friend.'];
+const HS_KEY='dttr_highscore';
+
+/* ================= State ================= */
+let W=600,H=600,K=1,DPR=1;           // ukuran arena (px CSS), skala objek, pixel ratio
+let state='menu',best=0,last=0;
+let player=null,ents=[],parts=[],tgt=null;
+let t,score,level,combo,comboT,shield,speedT,slowT,invul,ev,evT,nextEv,nextPU,spawnCd,rainCd,humorT;
+let shake=0,bn=null,toast='',toastT=0,toastCd=0,lastStatus='';
+try{best=+localStorage.getItem(HS_KEY)||0}catch(e){}
+const saveBest=()=>{try{localStorage.setItem(HS_KEY,best)}catch(e){}};
+
+/* ================= Ukuran layar (responsive) ================= */
+function resize(){
+ DPR=Math.min(window.devicePixelRatio||1,2);
+ W=Math.max(240,Math.min(innerWidth-16,900));
+ $('game').style.width=W+'px';
+ const hudH=$('hud').offsetHeight+$('status').offsetHeight+18;
+ H=Math.max(240,Math.min(innerHeight-hudH-16,720));
+ cv.style.width=W+'px';cv.style.height=H+'px';
+ cv.width=W*DPR;cv.height=H*DPR;
+ K=Math.max(.65,Math.min(1.3,Math.min(W,H)/600));
+ if(player){player.x=Math.min(player.x,W);player.y=Math.min(player.y,H)}
+}
+
+/* ================= Reset & spawn ================= */
+function reset(){
+ player={x:W/2,y:H/2,r:12*K,trail:[]};
+ ents=[];parts=[];tgt=null;
+ t=0;score=0;level=1;combo=0;comboT=0;shield=false;speedT=0;slowT=0;invul=0;
+ ev=null;evT=0;nextEv=rnd(14,20);nextPU=rnd(10,16);spawnCd=0;rainCd=0;humorT=rnd(20,30);
+ shake=0;bn=null;toastT=0;toastCd=0;
+ for(let i=0;i<5;i++)spawn('g');
+ for(let i=0;i<3;i++)spawn('r');
+}
+// type: g=hijau, r=merah, p=power-up
+function spawn(type,kind){
+ let x,y,n=0;
+ do{x=rnd(30,W-30);y=rnd(30,H-30)}while(Math.hypot(x-player.x,y-player.y)<150*K&&++n<20);
+ const a=rnd(0,TAU),e={type,kind,x,y,age:0,spawn:type==='p'?0:.7,rain:false};
+ let sp;
+ if(type==='g'){e.r=rnd(10,14)*K;sp=rnd(70,120)*K}
+ else if(type==='r'){e.r=rnd(12,20)*K;sp=rnd(90,150)*K}
+ else{e.r=15*K;sp=30*K;e.life=9}
+ e.vx=Math.cos(a)*sp;e.vy=Math.sin(a)*sp;
+ ents.push(e);
+}
+function spawnRain(){ // merah jatuh dari atas (RED RAIN)
+ ents.push({type:'r',rain:true,x:rnd(0,W),y:-20,vx:rnd(-30,30)*K,vy:rnd(220,340)*K,r:rnd(8,13)*K,age:0,spawn:0});
+}
+
+/* ================= Efek ================= */
+function burst(x,y,c,n){
+ for(let i=0;i<n&&parts.length<350;i++){
+  const a=rnd(0,TAU),s=rnd(40,260)*K;
+  parts.push({x,y,vx:Math.cos(a)*s,vy:Math.sin(a)*s,l:rnd(.35,.8),m:.8,c,s:rnd(1.5,3.5)*K});
+ }
+}
+const pop=(x,y,txt,c)=>parts.push({x,y,vx:0,vy:-45,l:.9,m:.9,c,txt});
+const banner=(text,c,d)=>{bn={text,c,t:d}};
+function say(text,force){ // pesan humor, ada cooldown supaya tidak mengganggu
+ if(!force&&toastCd>0)return;
+ toast=text;toastT=2.4;toastCd=12;
+}
+function fx(dt){ // update efek visual (jalan di semua state)
+ for(let i=parts.length-1;i>=0;i--){
+  const p=parts[i];p.l-=dt;
+  if(p.l<=0){parts.splice(i,1);continue}
+  p.x+=p.vx*dt;p.y+=p.vy*dt;
+  if(!p.txt){p.vx*=1-2*dt;p.vy*=1-2*dt}
+ }
+ shake=Math.max(0,shake-35*dt);
+ if(bn)bn.t-=dt;
+ toastT-=dt;toastCd-=dt;
+}
+
+/* ================= Suara (WebAudio, tanpa file eksternal) ================= */
+let AC=null;
+function audio(){ // dibuat saat interaksi pertama (aturan autoplay browser)
+ if(!AC){try{AC=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+ if(AC&&AC.state==='suspended')AC.resume();
+ return AC;
+}
+// nada sederhana: frekuensi f1 -> f2 selama dur detik
+function tone(f1,f2,dur,type,vol,delay){
+ const a=audio();if(!a)return;
+ const t0=a.currentTime+(delay||0),o=a.createOscillator(),g=a.createGain();
+ o.type=type;o.frequency.setValueAtTime(f1,t0);
+ o.frequency.exponentialRampToValueAtTime(f2,t0+dur);
+ g.gain.setValueAtTime(vol,t0);g.gain.exponentialRampToValueAtTime(.001,t0+dur);
+ o.connect(g);g.connect(a.destination);o.start(t0);o.stop(t0+dur+.02);
+}
+const sfx={
+ // hijau: "pling" naik, makin tinggi saat combo bertambah
+ collect(){const b=520*Math.pow(1.06,Math.min(combo,12));tone(b,b*1.5,.12,'sine',.18);tone(b*1.5,b*2,.1,'triangle',.1,.06)},
+ // merah: "wah-wah-wah-waaah" turun + dentuman rendah = suara gagal
+ fail(){
+  tone(311,293,.25,'sawtooth',.12);tone(293,277,.25,'sawtooth',.12,.28);
+  tone(277,261,.25,'sawtooth',.12,.56);tone(261,170,.8,'sawtooth',.14,.84);
+  tone(120,40,.35,'sine',.35);
+ },
+ block(){tone(220,110,.18,'square',.14)} // shield menahan merah
+};
+
+/* ================= Input ================= */
+const keys={};
+addEventListener('keydown',e=>{
+ const k=e.key.toLowerCase();
+ if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+ keys[k]=1;
+ if((k==='enter'||k===' ')&&(state==='menu'||(state==='over'&&!$('over').classList.contains('hide'))))start();
+});
+addEventListener('keyup',e=>{delete keys[e.key.toLowerCase()]});
+addEventListener('blur',()=>{for(const k in keys)delete keys[k]});
+let pStart=null;
+const pos=e=>{const r=cv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+cv.addEventListener('pointerdown',e=>{
+ if(state!=='play')return;
+ const p=pos(e);
+ if(e.pointerType==='touch'){ // sentuh: geser relatif, jadi jari tidak menutupi pemain
+  try{cv.setPointerCapture(e.pointerId)}catch(_){}
+  pStart={px:p.x,py:p.y,ox:player.x,oy:player.y};tgt={x:player.x,y:player.y};
+ }else tgt=p;
+});
+cv.addEventListener('pointermove',e=>{
+ if(state!=='play')return;
+ const p=pos(e);
+ if(e.pointerType==='touch'){if(pStart)tgt={x:pStart.ox+p.x-pStart.px,y:pStart.oy+p.y-pStart.py}}
+ else tgt=p;
+});
+const endTouch=e=>{if(e.pointerType==='touch'){pStart=null;tgt=null}};
+cv.addEventListener('pointerup',endTouch);cv.addEventListener('pointercancel',endTouch);
+cv.addEventListener('contextmenu',e=>e.preventDefault());
+
+function movePlayer(dt){
+ const sp=(speedT>0?500:340)*K;
+ let dx=(keys.arrowright||keys.d?1:0)-(keys.arrowleft||keys.a?1:0);
+ let dy=(keys.arrowdown||keys.s?1:0)-(keys.arrowup||keys.w?1:0);
+ if(dx||dy){ // keyboard
+  const l=Math.hypot(dx,dy);player.x+=dx/l*sp*dt;player.y+=dy/l*sp*dt;tgt=null;
+ }else if(tgt){ // mouse / touch: kejar target
+  const ax=tgt.x-player.x,ay=tgt.y-player.y,d=Math.hypot(ax,ay);
+  if(d>1){const s=Math.min(d,sp*1.7*dt);player.x+=ax/d*s;player.y+=ay/d*s}
+ }
+ player.x=Math.max(player.r,Math.min(W-player.r,player.x));
+ player.y=Math.max(player.r,Math.min(H-player.r,player.y));
+ player.trail.push({x:player.x,y:player.y});
+ if(player.trail.length>12)player.trail.shift();
+}
+
+/* ================= Gameplay ================= */
+const mul=()=>(1+Math.min(7,combo/3|0))*(ev==='bonus'?2:1); // combo multiplier
+
+function stepEnts(dt,live){
+ const sm=slowT>0?.4:1;
+ // difficulty scaling: makin tinggi level, makin cepat (max x2.8)
+ const dm=Math.min(2.8,1+(level-1)*.13)*(ev==='chaos'?1.7:1)*sm;
+ for(let i=ents.length-1;i>=0;i--){
+  const e=ents[i];e.age+=dt;
+  if(e.spawn>0)e.spawn-=dt;
+  if(e.type==='p'&&live&&(e.life-=dt)<=0){ents.splice(i,1);continue}
+  const m=(e.rain||e.type==='p')?sm:dm;
+  e.x+=e.vx*m*dt;e.y+=e.vy*m*dt;
+  if(e.rain){if(e.y>H+30){ents.splice(i,1);continue}}
+  else{ // pantul di dinding arena
+   if(e.x<e.r){e.x=e.r;e.vx=Math.abs(e.vx)}else if(e.x>W-e.r){e.x=W-e.r;e.vx=-Math.abs(e.vx)}
+   if(e.y<e.r){e.y=e.r;e.vy=Math.abs(e.vy)}else if(e.y>H-e.r){e.y=H-e.r;e.vy=-Math.abs(e.vy)}
+  }
+  if(!live||e.spawn>0)continue; // objek yang baru muncul belum berbahaya
+  // collision detection (lingkaran vs lingkaran)
+  if(Math.hypot(e.x-player.x,e.y-player.y)>=e.r+player.r-1.5*K)continue;
+  if(e.type==='g'){
+   combo++;comboT=2.5;sfx.collect();
+   const pts=10*mul();score+=pts;
+   burst(e.x,e.y,'#39ff88',16);pop(e.x,e.y-e.r,'+'+pts,mul()>1?'#ffd84a':'#39ff88');
+   if(combo===10)say('Absolute cinema.');
+   ents.splice(i,1);
+  }else if(e.type==='p'){
+   burst(e.x,e.y,PU[e.kind].c,20);
+   if(e.kind==='shield'){shield=true;banner('🛡️ SHIELD','#35e8ff',1.2)}
+   else if(e.kind==='speed'){speedT=6;banner('⚡ SPEED UP','#ffd84a',1.2)}
+   else{slowT=5;banner('🌀 SLOW MOTION','#b86bff',1.2)}
+   ents.splice(i,1);
+  }else if(invul<=0){
+   if(shield){ // shield menahan satu kali sentuhan merah
+    shield=false;invul=1.2;shake=10;sfx.block();burst(e.x,e.y,'#35e8ff',24);
+    say('Plot armor activated 🛡️',true);ents.splice(i,1);
+   }else{gameOver();return}
+  }
+ }
+}
+
+function startEvent(){
+ ev=pick(Object.keys(EV));evT=EV[ev].d;rainCd=0;
+ banner(EV[ev].n,EV[ev].c,1.8);
+ if(ev==='peace')for(let i=ents.length-1;i>=0;i--)if(ents[i].type==='r'){burst(ents[i].x,ents[i].y,'#ff2b4d',6);ents.splice(i,1)}
+}
+
+function update(dt){
+ t+=dt;
+ const lv=1+Math.floor(t/10); // naik level tiap 10 detik
+ if(lv>level){level=lv;banner('LEVEL '+level,'#35e8ff',1.3)}
+ if(invul>0)invul-=dt;
+ if(speedT>0)speedT-=dt;
+ if(slowT>0)slowT-=dt;
+ if(combo>0&&(comboT-=dt)<=0)combo=0;           // miss terlalu lama = combo reset
+ if((humorT-=dt)<=0){say(pick(MID));humorT=rnd(30,50)}
+ if(ev){if((evT-=dt)<=0){ev=null;nextEv=rnd(18,28)}}
+ else if((nextEv-=dt)<=0)startEvent();
+ movePlayer(dt);
+ stepEnts(dt,true);
+ if(state!=='play')return;
+ // jaga jumlah objek: hijau tetap 5, merah bertambah seiring level
+ let g=0,r=0;
+ for(const e of ents){if(e.type==='g')g++;else if(e.type==='r'&&!e.rain)r++}
+ if((spawnCd-=dt)<=0){
+  if(g<5){spawn('g');spawnCd=.4}
+  else if(ev!=='peace'&&r<Math.min(24,3+Math.floor(level*1.3))){spawn('r');spawnCd=.6}
+ }
+ if(ev==='rain'&&(rainCd-=dt)<=0){rainCd=.13;spawnRain()}
+ if((nextPU-=dt)<=0){ // power-up jarang muncul, maksimal satu di arena
+  if(!ents.some(e=>e.type==='p'))spawn('p',pick(Object.keys(PU)));
+  nextPU=rnd(18,30);
+ }
+ hud();
+}
+
+function gameOver(){
+ state='over';shake=16;sfx.fail();
+ burst(player.x,player.y,'#ff2b4d',50);burst(player.x,player.y,'#fff',16);
+ const rec=score>best;
+ if(rec){best=score;saveBest()}
+ hud();
+ setTimeout(()=>{
+  if(state!=='over')return;
+  $('oS').textContent=score;$('oB').textContent=best;$('oL').textContent=level;
+  $('msg').textContent=pick(score<200?DEAD_LOW:DEAD_HIGH);
+  $('rec').classList.toggle('hide',!rec);
+  $('over').classList.remove('hide');
+ },800);
+}
+
+/* ================= HUD ================= */
+const cache={};
+function set(id,v){v=String(v);if(cache[id]!==v){cache[id]=v;$(id).textContent=v}}
+function hud(){
+ set('vS',score);set('vB',Math.max(best,score));set('vL',level);
+ set('vT',(t/60|0)+':'+String(t%60|0).padStart(2,'0'));
+ let s='';
+ if(combo>1)s+='<span>🔥 '+combo+' · x'+mul()+'</span>';
+ if(shield)s+='<span style="color:#35e8ff">🛡️</span>';
+ if(speedT>0)s+='<span>⚡ '+Math.ceil(speedT)+'s</span>';
+ if(slowT>0)s+='<span style="color:#b86bff">🌀 '+Math.ceil(slowT)+'s</span>';
+ if(ev)s+='<span style="color:'+EV[ev].c+'">'+EV[ev].n+' '+Math.ceil(evT)+'s</span>';
+ if(s!==lastStatus){$('status').innerHTML=s;lastStatus=s}
+}
+
+/* ================= Render ================= */
+function orb(x,y,r,col,a){ // objek neon: lapisan glow murah tanpa shadowBlur
+ ctx.fillStyle=col;
+ ctx.globalAlpha=.16*a;ctx.beginPath();ctx.arc(x,y,r*2.1,0,TAU);ctx.fill();
+ ctx.globalAlpha=.34*a;ctx.beginPath();ctx.arc(x,y,r*1.45,0,TAU);ctx.fill();
+ ctx.globalAlpha=a;ctx.beginPath();ctx.arc(x,y,r,0,TAU);ctx.fill();
+ ctx.globalAlpha=.65*a;ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x-r*.3,y-r*.3,r*.3,0,TAU);ctx.fill();
+ ctx.globalAlpha=1;
+}
+function draw(){
+ ctx.setTransform(DPR,0,0,DPR,0,0);
+ ctx.fillStyle='#0a0518';ctx.fillRect(0,0,W,H);
+ ctx.save();
+ if(shake>.3)ctx.translate(rnd(-shake,shake),rnd(-shake,shake)); // screen shake
+ // grid
+ ctx.strokeStyle='rgba(184,107,255,.09)';ctx.lineWidth=1;ctx.beginPath();
+ const gs=Math.round(40*K);
+ for(let x=0;x<=W;x+=gs){ctx.moveTo(x,0);ctx.lineTo(x,H)}
+ for(let y=0;y<=H;y+=gs){ctx.moveTo(0,y);ctx.lineTo(W,y)}
+ ctx.stroke();
+ // warna layar saat event / slow-mo aktif
+ const tint=ev?EV[ev].c:(slowT>0?PU.slow.c:null);
+ if(tint&&state==='play'){ctx.globalAlpha=.05+.03*Math.sin(t*6);ctx.fillStyle=tint;ctx.fillRect(0,0,W,H);ctx.globalAlpha=1}
+ // objek
+ ctx.textAlign='center';ctx.textBaseline='middle';
+ for(const e of ents){
+  if(e.type==='p'){
+   const a=e.life<3&&((e.life*6|0)%2)?.35:1; // berkedip sebelum hilang
+   orb(e.x,e.y,e.r*(1+.08*Math.sin(e.age*6)),PU[e.kind].c,a);
+   ctx.globalAlpha=a;ctx.fillStyle='#fff';ctx.font=(e.r*1.3|0)+'px sans-serif';
+   ctx.fillText(PU[e.kind].e,e.x,e.y+1);ctx.globalAlpha=1;
+  }else{
+   const col=e.type==='g'?'#39ff88':'#ff2b4d';
+   if(e.spawn>0){ // masih "menetas", belum berbahaya
+    ctx.globalAlpha=.4+.3*Math.sin(e.age*20);ctx.strokeStyle=col;ctx.lineWidth=2;
+    ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,TAU);ctx.stroke();ctx.globalAlpha=1;
+   }else orb(e.x,e.y,e.type==='r'?e.r*(1+.05*Math.sin(e.age*9)):e.r,col,1);
+  }
+ }
+ // pemain
+ if(state==='play'){
+  const tl=player.trail;
+  ctx.fillStyle=speedT>0?'#ffd84a':'#35e8ff';
+  for(let i=0;i<tl.length;i++){
+   ctx.globalAlpha=i/tl.length*.25;ctx.beginPath();ctx.arc(tl[i].x,tl[i].y,player.r*i/tl.length,0,TAU);ctx.fill();
+  }
+  ctx.globalAlpha=1;
+  const ia=invul>0&&((t*14|0)%2)?.35:1;
+  orb(player.x,player.y,player.r,'#e8fbff',ia);
+  ctx.globalAlpha=ia;ctx.strokeStyle='#35e8ff';ctx.lineWidth=2;
+  ctx.beginPath();ctx.arc(player.x,player.y,player.r+3,0,TAU);ctx.stroke();
+  if(shield){
+   ctx.globalAlpha=.7+.3*Math.sin(t*8);ctx.lineWidth=3;
+   ctx.beginPath();ctx.arc(player.x,player.y,player.r+9*K,0,TAU);ctx.stroke();
+  }
+  ctx.globalAlpha=1;
+  if(combo>0){ctx.fillStyle='#ffd84a';ctx.globalAlpha=.8;ctx.fillRect(0,H-4,W*Math.max(0,comboT)/2.5,4);ctx.globalAlpha=1}
+ }
+ // partikel
+ for(const p of parts){
+  ctx.globalAlpha=Math.max(0,p.l/p.m);ctx.fillStyle=p.c;
+  if(p.txt){ctx.font='800 '+Math.round(16*K)+'px "Segoe UI",system-ui,sans-serif';ctx.fillText(p.txt,p.x,p.y)}
+  else ctx.fillRect(p.x,p.y,p.s,p.s);
+ }
+ ctx.globalAlpha=1;
+ ctx.restore();
+ // banner event / level / power-up
+ if(bn&&bn.t>0&&state==='play'){
+  ctx.globalAlpha=Math.min(1,bn.t/.4);ctx.fillStyle=bn.c;ctx.shadowColor=bn.c;ctx.shadowBlur=18;
+  ctx.font='900 '+Math.round(28*K)+'px "Segoe UI",system-ui,sans-serif';
+  ctx.fillText(bn.text,W/2,H*.2);ctx.shadowBlur=0;ctx.globalAlpha=1;
+ }
+ // pesan humor
+ if(toastT>0&&state==='play'){
+  ctx.globalAlpha=Math.min(1,toastT/.5);ctx.fillStyle='#e9ddff';
+  ctx.font='italic 700 '+Math.round(15*K)+'px "Segoe UI",system-ui,sans-serif';
+  ctx.fillText(toast,W/2,H-22);ctx.globalAlpha=1;
+ }
+}
+
+/* ================= Alur game ================= */
+function start(){
+ audio();reset();state='play';hud();
+ $('menu').classList.add('hide');$('over').classList.add('hide');
+}
+function toMenu(){
+ reset();player.x=player.y=-999;state='menu';hud(); // objek bergerak sebagai latar menu
+ $('mB').textContent=best;
+ $('over').classList.add('hide');$('menu').classList.remove('hide');
+}
+$('bPlay').onclick=start;$('bAgain').onclick=start;$('bMenu').onclick=toMenu;
+
+function loop(ts){
+ const dt=Math.min(.05,(ts-last)/1000||0);last=ts; // dt dibatasi agar stabil
+ if(state==='play')update(dt);
+ else if(state==='menu')stepEnts(dt,false);
+ fx(dt);
+ draw();
+ requestAnimationFrame(loop);
+}
+addEventListener('resize',resize);
+addEventListener('orientationchange',()=>setTimeout(resize,200));
+resize();toMenu();
+last=performance.now();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
